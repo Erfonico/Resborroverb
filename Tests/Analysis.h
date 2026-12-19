@@ -23,7 +23,7 @@ inline double echoDensityTimeMs (const std::vector<float>& ir, double sr, double
     const int win = (int) (0.02 * sr), hop = (int) (0.002 * sr);
     std::vector<double> w ((size_t) win);
     double wsum = 0;
-    for (int i = 0; i < win; ++i) { w[(size_t) i] = 0.5 - 0.5 * std::cos (2.0 * M_PI * (i + 0.5) / win); wsum += w[(size_t) i]; }
+    for (int i = 0; i < win; ++i) { w[(size_t) i] = 0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * (i + 0.5) / win); wsum += w[(size_t) i]; }
 
     const double expected = std::erfc (1.0 / std::sqrt (2.0));
 
@@ -57,7 +57,7 @@ inline double spectralDeviationDb (const std::vector<float>& ir, double sr, doub
 
     const int s0 = (int) (startSec * sr), len = (int) (lenSec * sr);
     for (int i = 0; i < len && s0 + i < (int) ir.size() && i < N; ++i)
-        data[(size_t) i] = ir[(size_t) (s0 + i)] * (float) (0.5 - 0.5 * std::cos (2.0 * M_PI * (i + 0.5) / len));
+        data[(size_t) i] = ir[(size_t) (s0 + i)] * (float) (0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * (i + 0.5) / len));
 
     fft.performRealOnlyForwardTransform (data.data(), true);
 
