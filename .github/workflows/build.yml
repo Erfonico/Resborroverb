@@ -1,0 +1,123 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos,   os: macos-14 }
+          - { name: windows, os: windows-latest }
+          - { name: linux,   os: ubuntu-24.04 }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        shell: bash
+        run: |
+          VERSION="$(sed -nE 's/^set\(RESBORROVERB_VERSION ([0-9][0-9.]*)\).*/\1/p' CMakeLists.txt)"
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install Linux dependencies
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev libfontconfig1-dev libfreetype-dev libcurl4-openssl-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
+            libxrandr-dev libxrender-dev libgl1-mesa-dev libglu1-mesa-dev
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package (macOS)
+        if: matrix.name == 'macos'
+        run: bash packaging/macos/build-pkg.sh "${{ steps.v.outputs.version }}" build/Resborroverb_artefacts/Release "dist/Resborroverb-${{ steps.v.outputs.version }}-macos.pkg"
+
+      - name: Package (Windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup not found" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $vst3 = (Resolve-Path "build/Resborroverb_artefacts/Release/VST3/Resborroverb.vst3").Path
+          $out = (Resolve-Path dist).Path
+          & $iscc "/DAppVersion=${{ steps.v.outputs.version }}" "/DSourceVst3=$vst3" "/DOutDir=$out" packaging/windows/installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+
+      - name: Package (Linux)
+        if: matrix.name == 'linux'
+        run: bash packaging/linux/build-tarball.sh "${{ steps.v.outputs.version }}" build/Resborroverb_artefacts/Release "dist/Resborroverb-${{ steps.v.outputs.version }}-linux.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: release
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        run: |
+          VERSION="$(sed -nE 's/^set\(RESBORROVERB_VERSION ([0-9][0-9.]*)\).*/\1/p' CMakeLists.txt)"
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release if this version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. Bump RESBORROVERB_VERSION in CMakeLists.txt to publish a new one."
+            exit 0
+          fi
+          cd dist
+          sha256sum Resborroverb-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release create "$TAG" Resborroverb-* SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Resborroverb $VERSION" \
+            --generate-notes \
+            --notes "Installers are not code-signed. macOS and Windows will warn on first launch (see the README). Verify downloads against SHA256SUMS.txt."
