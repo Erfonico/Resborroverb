@@ -5,17 +5,17 @@ namespace resb
 {
 
 static const FactoryPreset presets[] = {
-    //  name               mood        size  decay  pre  damp  width mod   tone  duck  low   high   mix   out
-    { "Velvet Skyline",    Dream,      0.68f, 3.8f,  32, 0.50f, 1.20f, 0.25f,  1.0f, 0.00f,  90, 11000, 0.30f, 0.0f },
-    { "808 Cathedral",     Dark,       0.78f, 2.9f,  18, 0.62f, 1.00f, 0.15f, -1.5f, 0.25f,  70,  6500, 0.26f, 0.0f },
-    { "Vocal Glass",       Tight,      0.40f, 0.9f,  12, 0.35f, 1.10f, 0.10f,  1.5f, 0.35f, 140, 12000, 0.22f, 0.0f },
-    { "Gate Rewind",       Creative,   0.55f, 1.6f,   0, 0.40f, 1.30f, 0.10f,  0.0f, 0.00f, 120, 10000, 0.35f, 0.0f },
-    { "Trap Vox Plate",    Tight,      0.50f, 1.4f,  24, 0.45f, 1.00f, 0.12f,  0.5f, 0.55f, 160,  9000, 0.24f, 0.0f },
-    { "Pop Air",           Dream,      0.55f, 2.2f,  28, 0.30f, 1.40f, 0.20f,  2.5f, 0.30f, 200, 14000, 0.20f, 0.0f },
-    { "Boom Bap Room",     Tight,      0.62f, 1.1f,   8, 0.55f, 0.90f, 0.05f, -0.5f, 0.00f,  80,  7500, 0.28f, 0.0f },
-    { "Dark Pad Bloom",    Dark,       0.90f, 7.5f,  45, 0.70f, 1.50f, 0.35f, -3.0f, 0.00f, 110,  5000, 0.38f, 0.0f },
-    { "Ducked Hall",       Dream,      0.80f, 3.2f,  35, 0.42f, 1.20f, 0.22f,  0.0f, 0.70f, 130, 10000, 0.32f, 0.0f },
-    { "Halo Wash",         Dream,      1.00f, 11.0f, 40, 0.38f, 1.60f, 0.40f,  1.5f, 0.20f, 150, 12000, 0.40f, -1.0f }
+    //  name               mood        size  decay  pre  damp  width mod   tone  duck  sat   comp  low   high   mix   out
+    { "Velvet Skyline",    Dream,      0.68f, 3.8f,  32, 0.50f, 1.20f, 0.25f,  1.0f, 0.00f, 0.08f, 0.10f,  90, 11000, 0.30f, 0.0f },
+    { "808 Cathedral",     Dark,       0.78f, 2.9f,  18, 0.62f, 1.00f, 0.15f, -1.5f, 0.25f, 0.25f, 0.25f,  70,  6500, 0.26f, 0.0f },
+    { "Vocal Glass",       Tight,      0.40f, 0.9f,  12, 0.35f, 1.10f, 0.10f,  1.5f, 0.35f, 0.10f, 0.30f, 140, 12000, 0.22f, 0.0f },
+    { "Gate Rewind",       Creative,   0.55f, 1.6f,   0, 0.40f, 1.30f, 0.10f,  0.0f, 0.00f, 0.20f, 0.35f, 120, 10000, 0.35f, 0.0f },
+    { "Trap Vox Plate",    Tight,      0.50f, 1.4f,  24, 0.45f, 1.00f, 0.12f,  0.5f, 0.55f, 0.15f, 0.40f, 160,  9000, 0.24f, 0.0f },
+    { "Pop Air",           Dream,      0.55f, 2.2f,  28, 0.30f, 1.40f, 0.20f,  2.5f, 0.30f, 0.05f, 0.20f, 200, 14000, 0.20f, 0.0f },
+    { "Boom Bap Room",     Tight,      0.62f, 1.1f,   8, 0.55f, 0.90f, 0.05f, -0.5f, 0.00f, 0.35f, 0.30f,  80,  7500, 0.28f, 0.0f },
+    { "Dark Pad Bloom",    Dark,       0.90f, 7.5f,  45, 0.70f, 1.50f, 0.35f, -3.0f, 0.00f, 0.15f, 0.10f, 110,  5000, 0.38f, 0.0f },
+    { "Ducked Hall",       Dream,      0.80f, 3.2f,  35, 0.42f, 1.20f, 0.22f,  0.0f, 0.70f, 0.05f, 0.20f, 130, 10000, 0.32f, 0.0f },
+    { "Halo Wash",         Dream,      1.00f, 11.0f, 40, 0.38f, 1.60f, 0.40f,  1.5f, 0.20f, 0.10f, 0.00f, 150, 12000, 0.40f, -1.0f }
 };
 static constexpr int numPresets = (int) (sizeof (presets) / sizeof (presets[0]));
 
@@ -44,6 +44,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout ResborroverbProcessor::creat
     add (ids::tone,     "Tone",      R (-6.0f, 6.0f, 0.01f), 0.0f,
          [] (float v, int) { return (v > 0.0f ? "+" : "") + juce::String (v, 1); });
     add (ids::duck,     "Duck",      R (0.0f, 1.0f, 0.001f), 0.0f, percent);
+    add (ids::sat,      "Saturation", R (0.0f, 1.0f, 0.001f), 0.0f, percent);
+    add (ids::comp,     "Compressor", R (0.0f, 1.0f, 0.001f), 0.0f, percent);
     add (ids::lowcut,   "Low cut",   R (20.0f, 1000.0f, 1.0f, 0.4f), 80.0f,
          [] (float v, int) { return juce::String (juce::roundToInt (v)) + " Hz"; });
     add (ids::highcut,  "High cut",  R (1000.0f, 20000.0f, 1.0f, 0.4f), 9000.0f,
@@ -66,6 +68,7 @@ ResborroverbProcessor::ResborroverbProcessor()
     auto raw = [this] (const char* id) { return apvts.getRawParameterValue (id); };
     pSize = raw (ids::size); pDecay = raw (ids::decay); pPre = raw (ids::predelay); pDamp = raw (ids::damping);
     pWidth = raw (ids::width); pMod = raw (ids::mod); pTone = raw (ids::tone); pDuck = raw (ids::duck);
+    pSat = raw (ids::sat); pComp = raw (ids::comp);
     pLow = raw (ids::lowcut); pHigh = raw (ids::highcut); pMix = raw (ids::mix); pOut = raw (ids::output);
     pMood = raw (ids::mood); pFreeze = raw (ids::freeze);
 }
@@ -84,6 +87,7 @@ Params ResborroverbProcessor::readParams() const
     Params p;
     p.size = pSize->load(); p.decaySec = pDecay->load(); p.predelayMs = pPre->load(); p.damping = pDamp->load();
     p.width = pWidth->load(); p.mod = pMod->load(); p.tone = pTone->load(); p.duck = pDuck->load();
+    p.sat = pSat->load(); p.comp = pComp->load();
     p.lowCutHz = pLow->load(); p.highCutHz = pHigh->load(); p.mix = pMix->load(); p.outputDb = pOut->load();
     p.mood = juce::jlimit (0, (int) NumMoods - 1, (int) std::round (pMood->load()));
     p.freeze = pFreeze->load() > 0.5f;
@@ -173,6 +177,7 @@ void ResborroverbProcessor::setCurrentProgram (int i)
     set (ids::mood, (float) p.mood);
     set (ids::size, p.size); set (ids::decay, p.decay); set (ids::predelay, p.predelay); set (ids::damping, p.damping);
     set (ids::width, p.width); set (ids::mod, p.mod); set (ids::tone, p.tone); set (ids::duck, p.duck);
+    set (ids::sat, p.sat); set (ids::comp, p.comp);
     set (ids::lowcut, p.lowcut); set (ids::highcut, p.highcut); set (ids::mix, p.mix); set (ids::output, p.output);
     set (ids::freeze, 0.0f);
 }

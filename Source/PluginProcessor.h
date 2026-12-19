@@ -17,6 +17,8 @@ namespace ids
     inline constexpr const char* mod = "mod";
     inline constexpr const char* tone = "tone";
     inline constexpr const char* duck = "duck";
+    inline constexpr const char* sat = "sat";
+    inline constexpr const char* comp = "comp";
     inline constexpr const char* lowcut = "lowcut";
     inline constexpr const char* highcut = "highcut";
     inline constexpr const char* mix = "mix";
@@ -29,7 +31,7 @@ struct FactoryPreset
 {
     const char* name;
     int mood;
-    float size, decay, predelay, damping, width, mod, tone, duck, lowcut, highcut, mix, output;
+    float size, decay, predelay, damping, width, mod, tone, duck, sat, comp, lowcut, highcut, mix, output;
 };
 
 class ResborroverbProcessor : public juce::AudioProcessor
@@ -67,6 +69,7 @@ public:
     juce::UndoManager& getUndo() { return undo; }
     UpdateService& getUpdater() { return updater; }
     float getWetLevel() const { return wetLevel.load(); }
+    float getGainReductionDb() const { return engine.getGainReductionDb(); }
     void toggleAB();
     int getABIndex() const { return abIndex; }
     void nextPreset (int delta);
@@ -83,6 +86,7 @@ private:
 
     std::atomic<float>* pSize; std::atomic<float>* pDecay; std::atomic<float>* pPre; std::atomic<float>* pDamp;
     std::atomic<float>* pWidth; std::atomic<float>* pMod; std::atomic<float>* pTone; std::atomic<float>* pDuck;
+    std::atomic<float>* pSat; std::atomic<float>* pComp;
     std::atomic<float>* pLow; std::atomic<float>* pHigh; std::atomic<float>* pMix; std::atomic<float>* pOut;
     std::atomic<float>* pMood; std::atomic<float>* pFreeze;
 

@@ -22,7 +22,7 @@ public:
         static const KnobSpec knobSpecs[] = {
             { ids::size, "SIZE", false }, { ids::decay, "DECAY", false }, { ids::predelay, "PRE-DELAY", false },
             { ids::damping, "DAMPING", false }, { ids::width, "WIDTH", false }, { ids::mod, "MOD", false },
-            { ids::tone, "TONE", false }, { ids::duck, "DUCK", true }
+            { ids::tone, "TONE", false }, { ids::duck, "DUCK", true }, { ids::sat, "SAT", true }, { ids::comp, "COMP", false }
         };
         for (size_t i = 0; i < knobs.size(); ++i)
         {
@@ -141,7 +141,7 @@ public:
         freezeBtn.setBounds (860, 96, 100, 40);
 
         for (size_t i = 0; i < knobs.size(); ++i)
-            knobs[i].slider.setBounds (knobX ((int) i), 320, 96, 96);
+            knobs[i].slider.setBounds (knobX ((int) i), 322, 84, 84);
 
         for (size_t i = 0; i < bars.size(); ++i)
             bars[i].slider.setBounds (barX ((int) i), 514, 209, 20);
@@ -201,10 +201,10 @@ public:
             const int x = knobX ((int) i);
             g.setColour (ResbLookAndFeel::muted);
             g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::plain).withKerningFactor (0.12f)));
-            g.drawText (knobs[i].label, x - 10, 420, 116, 16, juce::Justification::centred, false);
+            g.drawText (knobs[i].label, x - 2, 420, 88, 16, juce::Justification::centred, false);
             g.setColour (ResbLookAndFeel::text);
             g.setFont (ResbLookAndFeel::font (14.0f, true));
-            g.drawText (knobs[i].param->getCurrentValueAsText(), x - 10, 437, 116, 20, juce::Justification::centred, false);
+            g.drawText (knobs[i].param->getCurrentValueAsText(), x - 2, 437, 88, 20, juce::Justification::centred, false);
         }
 
         for (size_t i = 0; i < bars.size(); ++i)
@@ -228,7 +228,7 @@ private:
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };
 
-    static int knobX (int i) { return 60 + i * 112; }
+    static int knobX (int i) { return 56 + i * 88; }
     static int barX (int i)  { return 40 + i * 237; }
 
     void setupSlider (juce::Slider& s, juce::RangedAudioParameter* prm, juce::Colour colour)
@@ -281,13 +281,20 @@ private:
         g.setFont (ResbLookAndFeel::font (20.0f, true));
         g.drawText (decayParam->getCurrentValueAsText(), r.getRight() - 224, r.getY() + 8, 200, 26, juce::Justification::centredRight, false);
 
+        if (apvts.getRawParameterValue (ids::comp)->load() > 0.001f)
+        {
+            g.setColour (ResbLookAndFeel::warm);
+            g.setFont (ResbLookAndFeel::font (12.0f, true));
+            g.drawText ("GR -" + juce::String (grLevel, 1) + " dB", r.getX() + 90, r.getY() + 12, 120, 18, juce::Justification::centredLeft, false);
+        }
+
         // predicted decay shape, brightened by the live wet signal
         const float decay = apvts.getRawParameterValue (ids::decay)->load();
         const int mood = juce::jlimit (0, 3, (int) std::round (apvts.getRawParameterValue (ids::mood)->load()));
-        static const float decayMul[] = { 1.0f, 1.0f, 0.5f, 0.8f };
+        static const float decayMul[] = { 1.0f, 1.0f, 0.5f, 1.0f };
         const float rt = juce::jmax (0.1f, decay * decayMul[mood]);
         const float span = juce::jmax (0.4f, rt * 1.2f);
-        const float hold = juce::jlimit (0.08f, 0.8f, rt * 0.35f);
+        const float hold = juce::jmax (0.05f, rt * 0.3f);
 
         constexpr int n = 56;
         const float areaX = (float) r.getX() + 24.0f, areaW = (float) r.getWidth() - 48.0f;
@@ -311,6 +318,7 @@ private:
 
     void timerCallback() override
     {
+        grLevel = juce::jmax (proc.getGainReductionDb(), grLevel * 0.9f);
         const float rms = proc.getWetLevel();
         const float db = juce::Decibels::gainToDecibels (rms, -90.0f);
         const float target = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 54.0f);
@@ -387,7 +395,7 @@ private:
     juce::AudioProcessorValueTreeState& apvts;
     ResbLookAndFeel laf;
 
-    std::array<Cell, 8> knobs;
+    std::array<Cell, 10> knobs;
     std::array<Cell, 4> bars;
     std::array<juce::TextButton, 4> moodBtns;
     juce::TextButton freezeBtn, prevBtn, nextBtn, aBtn, bBtn, undoBtn, redoBtn, updateBtn;
@@ -398,6 +406,7 @@ private:
     juce::TooltipWindow tooltips { this, 600 };
 
     float level = 0.0f;
+    float grLevel = 0.0f;
 };
 
 //==============================================================================

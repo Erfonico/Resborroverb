@@ -2,7 +2,7 @@
 
 **A modern reverb plugin for trap, pop and hip-hop production.**
 
-Resborroverb is a free, open-source reverb for Logic Pro and other DAWs. It aims for the lush, smooth tails that Valhalla-style reverbs are loved for, and adds a dark brushed-metal interface and tools made for modern vocals, 808s and beats: ducking, a gated mood, and freeze.
+Resborroverb is a free, open-source reverb for Logic Pro and other DAWs. It aims for the lush, smooth tails that Valhalla-style reverbs are loved for, and adds a dark brushed-metal interface and tools made for modern vocals, 808s and beats: ducking, saturation, a built-in compressor, a gated mood, and freeze.
 
 ![Resborroverb](docs/screenshot.png)
 
@@ -25,6 +25,8 @@ Controls:
 - **Damping**, **Width**, **Mod**
 - **Tone**: one knob from dark to bright
 - **Duck**: the reverb lowers while the dry signal plays and blooms back in the gaps
+- **Sat**: warm, 2x oversampled saturation of the reverb only, with a touch of even harmonics
+- **Comp**: a stereo-linked compressor on the reverb with a gain-reduction readout, to keep tails dense and controlled
 - **Low cut**, **High cut**, **Mix** (equal-power), **Output**
 - **Freeze**: holds the current tail indefinitely
 - 10 factory presets, **A/B** comparison, **undo/redo**
@@ -37,7 +39,7 @@ Controls:
 - Mono and stereo in and out (mono in, stereo out as well)
 - Sample rates from 44.1 kHz to 192 kHz, any block size
 - Tail length is reported to the host, so bounces include the full tail
-- Automated tests check stability at extreme settings, tail decay, freeze, ducking, level consistency, state recall and every preset
+- Automated tests check stability at extreme settings, tail decay, freeze, ducking, saturation, the compressor, the Creative decay, tail smoothness, level consistency, state recall and every preset
 
 ## Install
 
@@ -104,7 +106,7 @@ packaging/         macOS .pkg, Windows Inno Setup script, Linux install script
 
 ### How the reverb works
 
-The input goes through a pre-delay and four allpass diffusers per channel, then into an 8-line feedback delay network with a Householder mixing matrix. Each line has its own gain, set so the whole tail reaches -60 dB at the chosen decay time, a damping low-pass and a slow modulated delay. The wet signal then passes tone shelving, low and high cut, a mid/side width control, the ducker and, in Creative mode, the gate.
+The input goes through a pre-delay, then early reflections tapped from the pre-delay line and six allpass diffusers per channel, into a 16-line feedback delay network with a Householder mixing matrix. Each line has a cubic-interpolated delay modulated by two slow, unrelated LFOs, its own allpass diffuser, a damping low-pass, and a gain set so the whole tail reaches -60 dB at the chosen decay time. The wet signal then passes tone shelving, low and high cut, 2x oversampled saturation, the compressor, a mid/side width control, the ducker and, in Creative mode, the gate. In Creative mode the gate hold time scales with the decay, so a longer decay always gives a longer tail.
 
 ## Releasing
 

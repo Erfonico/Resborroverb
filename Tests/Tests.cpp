@@ -2,6 +2,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "../Source/Dsp/ReverbEngine.h"
 #include "../Source/Update/UpdateLogic.h"
+#include "Analysis.h"
 #include <cmath>
 
 using namespace resb;
@@ -88,6 +89,107 @@ struct VersionTests : public juce::UnitTest
     }
 };
 
+struct SmoothnessTests : public juce::UnitTest
+{
+    SmoothnessTests() : juce::UnitTest ("Tail smoothness", "resb") {}
+
+    void runTest() override
+    {
+        beginTest ("tails are dense and free of strong resonances");
+        for (int mood = 0; mood < NumMoods; ++mood)
+        {
+            Params p; p.mix = 1.0f; p.predelayMs = 0.0f; p.mood = mood; p.decaySec = 2.4f; p.size = 0.6f; p.mod = 0.2f;
+            std::vector<float> in ((size_t) (3 * sr), 0.0f);
+            in[0] = 4.0f;
+            auto out = render (p, in);
+            const double ned = analysis::echoDensityTimeMs (out.l, sr);
+            const double dev = analysis::spectralDeviationDb (out.l, sr, 0.15, 1.2);
+            logMessage ("mood " + juce::String (mood) + ": echo density 0.9 at " + juce::String (ned, 1)
+                        + " ms, spectral deviation " + juce::String (dev, 2) + " dB");
+            expect (ned > 0.0 && ned < 90.0, "echo density should build up within 90 ms");
+            expect (dev < 7.2, "spectral deviation should stay close to that of diffuse noise");
+        }
+    }
+};
+
+struct CreativeSatCompTests : public juce::UnitTest
+{
+    CreativeSatCompTests() : juce::UnitTest ("Creative, saturation, compressor", "resb") {}
+
+    static std::vector<float> burst (int total, int len)
+    {
+        auto v = noise (len, 0.5f, 3);
+        v.resize ((size_t) total, 0.0f);
+        return v;
+    }
+
+    void runTest() override
+    {
+        beginTest ("Creative tail grows with the decay setting");
+        {
+            Params p; p.mix = 1.0f; p.predelayMs = 0.0f; p.mood = Creative; p.size = 0.6f;
+            const auto in = burst ((int) (8 * sr), (int) (0.1 * sr));
+            p.decaySec = 1.0f;  auto a = render (p, in);
+            p.decaySec = 4.0f;  auto b = render (p, in);
+            p.decaySec = 8.0f;  auto c = render (p, in);
+            const int from = (int) (1.0 * sr), to = (int) (2.0 * sr);
+            const double ea = rmsDb (a.l, from, to), eb = rmsDb (b.l, from, to), ec = rmsDb (c.l, from, to);
+            logMessage ("creative level 1-2 s after the burst: decay 1 s " + juce::String (ea, 1) + " dB, 4 s "
+                        + juce::String (eb, 1) + " dB, 8 s " + juce::String (ec, 1) + " dB");
+            expect (eb > ea + 6.0, "decay 4 s should be clearly longer than 1 s");
+            expect (ec > eb + 1.0, "decay 8 s should be longer than 4 s");
+        }
+
+        beginTest ("saturation stays bounded and tames peaks");
+        {
+            Params p; p.mix = 1.0f; p.mood = Dream; p.decaySec = 3.0f;
+            const auto in = noise ((int) (4 * sr), 0.5f, 11);
+            auto clean = render (p, in);
+            p.sat = 1.0f;
+            auto sat = render (p, in);
+            expect (allFinite (sat, 8.0f), "saturated output must be finite and bounded");
+            auto crest = [] (const std::vector<float>& v)
+            {
+                double pk = 0, e = 0;
+                for (size_t i = v.size() / 2; i < v.size(); ++i) { pk = std::max (pk, (double) std::abs (v[i])); e += (double) v[i] * v[i]; }
+                return 20.0 * std::log10 (pk / std::sqrt (e / (double) (v.size() / 2)));
+            };
+            const double cc = crest (clean.l), cs = crest (sat.l);
+            logMessage ("crest factor clean " + juce::String (cc, 1) + " dB, saturated " + juce::String (cs, 1) + " dB");
+            expect (cs < cc - 0.5, "saturation should reduce the crest factor");
+            expect (std::abs (rmsDb (sat.l, (int) (2 * sr), (int) (4 * sr)) - rmsDb (clean.l, (int) (2 * sr), (int) (4 * sr))) < 8.0,
+                    "saturation should keep the level in the same range");
+        }
+
+        beginTest ("compressor reduces the dynamic range of the reverb");
+        {
+            Params p; p.mix = 1.0f; p.mood = Dream; p.decaySec = 3.0f; p.predelayMs = 0.0f;
+            auto in = noise ((int) (2 * sr), 0.8f, 5);                       // loud part
+            auto quiet = noise ((int) (4 * sr), 0.05f, 6);                   // quiet part
+            in.insert (in.end(), quiet.begin(), quiet.end());
+            auto spread = [&] (const Run& r)
+            {
+                return rmsDb (r.l, (int) (1.0 * sr), (int) (2.0 * sr)) - rmsDb (r.l, (int) (4.0 * sr), (int) (6.0 * sr));
+            };
+            auto plain = render (p, in);
+            p.comp = 1.0f;
+            auto comped = render (p, in);
+            expect (allFinite (comped, 8.0f), "compressed output must be finite and bounded");
+            logMessage ("loud/quiet level difference: " + juce::String (spread (plain), 1) + " dB, compressed "
+                        + juce::String (spread (comped), 1) + " dB");
+            expect (spread (comped) < spread (plain) - 3.0, "compressor should narrow the difference between loud and quiet parts");
+        }
+
+        beginTest ("saturation and compressor at once stay stable across moods");
+        for (int mood = 0; mood < NumMoods; ++mood)
+        {
+            Params p; p.mix = 1.0f; p.mood = mood; p.decaySec = 12.0f; p.size = 1.0f; p.sat = 1.0f; p.comp = 1.0f; p.mod = 1.0f;
+            auto out = render (p, noise ((int) (6 * sr), 1.0f, 21));
+            expect (allFinite (out, 16.0f), "extreme settings must stay finite and bounded");
+        }
+    }
+};
+
 struct EngineTests : public juce::UnitTest
 {
     EngineTests() : juce::UnitTest ("Reverb engine", "resb") {}
@@ -106,7 +208,7 @@ struct EngineTests : public juce::UnitTest
         {
             Params p; p.mix = 1.0f; p.decaySec = 1.0f; p.mood = Dream;
             std::vector<float> in ((size_t) n, 0.0f);
-            in[0] = 1.0f;
+            in[0] = 4.0f;
             auto out = render (p, in);
             expect (allFinite (out, 4.0f));
             const double early = rmsDb (out.l, (int) (0.1 * sr), (int) (0.25 * sr));
@@ -212,6 +314,8 @@ int main()
     runner.setAssertOnFailure (false);
     VersionTests v;
     EngineTests e;
+    SmoothnessTests sm;
+    CreativeSatCompTests cs;
     runner.runTestsInCategory ("resb");
 
     int failures = 0;

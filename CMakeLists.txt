@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 # Bump this line and push to main to publish a new release.
-set(RESBORROVERB_VERSION 0.1.0)
+set(RESBORROVERB_VERSION 0.2.0)
 
 if(APPLE)
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
@@ -76,6 +76,7 @@ if(RESBORROVERB_BUILD_PLUGIN)
             juce::juce_audio_utils
             juce::juce_cryptography
             juce::juce_data_structures
+            juce::juce_dsp
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_lto_flags
@@ -94,6 +95,7 @@ if(RESBORROVERB_BUILD_TESTS)
         PRIVATE
             juce::juce_core
             juce::juce_audio_basics
+            juce::juce_dsp
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
@@ -119,6 +121,7 @@ if(RESBORROVERB_BUILD_TESTS)
                 juce::juce_audio_utils
                 juce::juce_cryptography
                 juce::juce_data_structures
+                juce::juce_dsp
             PUBLIC
                 juce::juce_recommended_config_flags)
         add_test(NAME plugin COMMAND ResborroverbPluginTests)
@@ -146,6 +149,7 @@ if(RESBORROVERB_BUILD_SNAPSHOT)
             juce::juce_audio_utils
             juce::juce_cryptography
             juce::juce_data_structures
+            juce::juce_dsp
         PUBLIC
             juce::juce_recommended_config_flags)
 endif()
